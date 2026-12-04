@@ -1,0 +1,17 @@
+dsh-ntr-zh-patch
+Copyright 2026 dsh-ntr-zh-patch contributors
+
+This repository contains an unofficial Chinese localization patch for the
+following work, which is NOT redistributed here:
+
+    dsh-ntr
+    https://github.com/GDWhisper/dsh-ntr
+    Copyright 2026 GDWhisper
+    Licensed under the Apache License, Version 2.0
+
+本仓库仅包含界面文案的替换映射、安装脚本与文档，不包含 dsh-ntr 的任何源代码。
+补丁在用户本机运行时修改其已安装的文件，并在修改处留下同名 .bak 备份。
+应用补丁后的 dsh-ntr 仍受上游 Apache-2.0 许可证约束。
+
+This product is unofficial and is not affiliated with, endorsed by, or
+sponsored by GDWhisper or the dsh-ntr project.

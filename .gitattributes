@@ -1,0 +1,4 @@
+# 批处理与 PowerShell 脚本在仓库里保存为 CRLF（ZIP 下载后可直接双击）
+*.cmd -text
+*.ps1 -text
+*.md   text eol=lf
