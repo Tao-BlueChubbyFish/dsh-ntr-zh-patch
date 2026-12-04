@@ -1,6 +1,6 @@
 # dsh-ntr-zh-patch
 
-> **自制汉化补丁。** 上游项目：[GDWhisper/dsh-ntr](https://github.com/GDWhisper/dsh-ntr)（Apache-2.0）。
+> **非官方汉化补丁。** 上游项目：[GDWhisper/dsh-ntr](https://github.com/GDWhisper/dsh-ntr)（Apache-2.0）。
 > 本仓库**只包含补丁脚本与安装说明，不包含上游的任何源码**。
 
 把 **dsh-ntr（DSH）** 和 **WorkBuddy** 内嵌 CodeBuddy ACP 的英文界面文案换成中文。
@@ -8,6 +8,7 @@
 - 适配版本：**dsh-ntr v0.5.7**
 - 平台：Windows 10 / 11（系统自带 PowerShell 5.1 即可）
 - 协议：[Apache-2.0](LICENSE)，与上游一致
+- 下载：[最新版本](https://github.com/Tao-BlueChubbyFish/dsh-ntr-zh-patch/releases/latest) · [直接下载 ZIP](https://github.com/Tao-BlueChubbyFish/dsh-ntr-zh-patch/archive/refs/heads/main.zip)
 
 只替换界面上的文字，不改任何逻辑、协议和功能。纯本地 PowerShell 脚本：无依赖、不联网、不留后台进程。
 
