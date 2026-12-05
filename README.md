@@ -1,6 +1,6 @@
 # dsh-ntr-zh-patch
 
-> **非官方汉化补丁。** 上游项目：[GDWhisper/dsh-ntr](https://github.com/GDWhisper/dsh-ntr)（Apache-2.0）。
+> **自制汉化补丁。** 上游项目：[GDWhisper/dsh-ntr](https://github.com/GDWhisper/dsh-ntr)（Apache-2.0）。
 > 本仓库**只包含补丁脚本与安装说明，不包含上游的任何源码**。
 
 把 **dsh-ntr（DSH）** 和 **WorkBuddy** 内嵌 CodeBuddy ACP 的英文界面文案换成中文。
