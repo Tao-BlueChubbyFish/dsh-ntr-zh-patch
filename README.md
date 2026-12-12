@@ -5,7 +5,7 @@
 
 把 **dsh-ntr（DSH）** 和 **WorkBuddy** 内嵌 CodeBuddy ACP 的英文界面文案换成中文。
 
-- 适配版本：**dsh-ntr v0.5.7**
+- 适配版本：**CodeBuddy CLI 2.188.1**（实测 dsh-ntr 0.6.1 环境）
 - 平台：Windows 10 / 11（系统自带 PowerShell 5.1 即可）
 - 协议：[Apache-2.0](LICENSE)，与上游一致
 - 下载：[最新版本](https://github.com/Tao-BlueChubbyFish/dsh-ntr-zh-patch/releases/latest) · [直接下载 ZIP](https://github.com/Tao-BlueChubbyFish/dsh-ntr-zh-patch/archive/refs/heads/main.zip)
