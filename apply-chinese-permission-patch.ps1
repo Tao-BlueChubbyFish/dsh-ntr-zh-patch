@@ -1,9 +1,10 @@
-﻿<#
-  中文权限弹窗补丁
-  - 翻译 CodeBuddy ACP 权限弹窗/配置面板里的所有英文选项名/提示语
+﻿#Requires -Version 5.1
+<#
+  中文界面补丁
+  - 翻译 CodeBuddy ACP 权限弹窗 / 会话配置面板里的英文选项名与说明文字
   - 支持 -Setup（引导填写路径）/ -Apply / -Restore / -DryRun（默认 DryRun）
   - 路径保存在同目录 patch-paths.json；换电脑后双击「配置路径.cmd」重新指一次即可
-  - 第一次应用会生成 .bak 备份；升级 CodeBuddy 后再运行本脚本即可重新打补丁
+  - 第一次应用生成 .bak 备份；软件升级后再运行本脚本即可重新打补丁
 #>
 param(
     [switch]$Auto,
@@ -17,24 +18,26 @@ $ErrorActionPreference = 'Stop'
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $configPath = Join-Path $scriptDir 'patch-paths.json'
+$utf8 = New-Object System.Text.UTF8Encoding($false)
 
 # 只让用户指 3 个文件夹；脚本在这三个文件夹里拼固定文件名，不搜索、不猜测
+$userProfile = [Environment]::GetFolderPath('UserProfile')
 $defaultFolders = @(
-    'D:\dsh-ntr\cli\node_modules\@tencent-ai\codebuddy-code\dist',
-    'D:\应用\WorkBuddy\resources\app.asar.unpacked\cli\dist',
-    'C:\Users\24892\.dsh\dsh-ntr'
+    '',
+    '',
+    $(if ([string]::IsNullOrWhiteSpace($userProfile)) { '' } else { Join-Path $userProfile '.dsh\dsh-ntr' })
 )
 
 $folderPrompts = @(
-    '第 1 步（必须）：DSH 桥接用的“程序文件夹”',
-    '第 2 步（可选）：WorkBuddy 自带的“程序文件夹”',
-    '第 3 步（必须）：DSH 的“缓存文件夹”'
+    '第 1 步（必须）：DSH 桥接用的"程序文件夹"',
+    '第 2 步（可选）：WorkBuddy 自带的"程序文件夹"',
+    '第 3 步（必须）：DSH 的"缓存文件夹"'
 )
 
 $folderHowTo = @(
-    '打开 D 盘 → dsh-ntr → cli → node_modules → @tencent-ai → codebuddy-code → 最后这个 dist 文件夹，把 dist 拖进窗口',
-    '打开 WorkBuddy 的安装目录 → resources → app.asar.unpacked → cli → dist，把 dist 拖进窗口；没装 WorkBuddy 就输入 skip',
-    '打开 C 盘 → 用户 → 你的用户名 → .dsh → dsh-ntr，把这个 dsh-ntr 文件夹拖进窗口；看不到 .dsh 时，在资源管理器点「查看」→「显示」→勾选「隐藏的项目」'
+    '找到 dsh-ntr 所在位置 → cli → node_modules → @tencent-ai → codebuddy-code → 最后这个 dist 文件夹，把 dist 拖进窗口',
+    'WorkBuddy 安装目录 → resources → app.asar.unpacked → cli → dist，把 dist 拖进窗口；没装 WorkBuddy 就输入 skip',
+    '用户目录（C:\Users\你的用户名）→ .dsh → dsh-ntr，把这个 dsh-ntr 文件夹拖进来；看不到 .dsh 时，在资源管理器点「查看」→「显示」→ 勾选「隐藏的项目」'
 )
 
 function Read-FolderPath {
@@ -78,7 +81,7 @@ function Build-TargetsFromFolders {
 function Save-Folders {
     param([array]$Folders)
     $json = [ordered]@{ folders = @($Folders) } | ConvertTo-Json -Depth 3
-    [System.IO.File]::WriteAllText($configPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($configPath, $json, $utf8)
     Write-Host "已记住这 3 个文件夹，配置保存在: $configPath"
 }
 
@@ -90,6 +93,11 @@ function Get-FriendlyName {
     if ($Path -match 'codebuddy-lite-wb') { return 'CodeBuddy 轻量程序' }
     if ($Path -match 'codebuddy\.js$') { return 'CodeBuddy 主程序' }
     return (Split-Path -Leaf $Path)
+}
+
+function Test-HasChinese {
+    param([string]$Text)
+    return ($Text -match '[\u4e00-\u9fff]')
 }
 
 function Load-TargetsFromConfig {
@@ -133,18 +141,21 @@ function Initialize-Targets {
 }
 
 function Get-AutoTargets {
-    # 只查几个固定位置，不扫全盘；找到的每一份都具备明确特征，直接打补丁
-    $roots = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Root.TrimEnd([char]92) })
+    # 只查盘符根目录和它的下一层，按文件夹名匹配；不扫全盘、不递归
+    $roots = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object { $_.Root })
     $cb = @()
     $wb = @()
 
     foreach ($r in $roots) {
-        # 只看盘符根目录和它的下一层，按文件夹名匹配；不用写死中文目录名，也不扫全盘
-        $baseDirs = @(Get-ChildItem -LiteralPath $r -Directory -ErrorAction SilentlyContinue)
-        foreach ($d1 in $baseDirs) {
-            $baseDirs += @(Get-ChildItem -LiteralPath $d1.FullName -Directory -ErrorAction SilentlyContinue)
+        if ([string]::IsNullOrWhiteSpace($r)) { continue }
+        # 先把根目录的直接子目录取出来，再逐个取它们的子目录，两段式，避免边遍历边扩容
+        $level1 = @(Get-ChildItem -LiteralPath $r -Directory -ErrorAction SilentlyContinue)
+        if ($level1.Count -eq 0) { continue }
+        $candidates = @($level1)
+        foreach ($d1 in $level1) {
+            $candidates += @(Get-ChildItem -LiteralPath $d1.FullName -Directory -ErrorAction SilentlyContinue)
         }
-        foreach ($dir in $baseDirs) {
+        foreach ($dir in $candidates) {
             $d = ''
             if ($dir.Name -ieq 'dsh-ntr') {
                 $d = Join-Path $dir.FullName 'cli\node_modules\@tencent-ai\codebuddy-code\dist'
@@ -165,20 +176,22 @@ function Get-AutoTargets {
     }
 
     $cache = @()
-    $profile = $env:USERPROFILE
-    if ($profile) {
-        $cp = [System.IO.Path]::Combine($profile, '.dsh\dsh-ntr\model-catalog.json')
+    if (-not [string]::IsNullOrWhiteSpace($userProfile)) {
+        $cp = [System.IO.Path]::Combine($userProfile, '.dsh\dsh-ntr\model-catalog.json')
         if (Test-Path -LiteralPath $cp) { $cache += $cp }
     }
 
-    if (($cb.Count -eq 0) -or ($cache.Count -eq 0)) {
-        return @()
+    if ($cb.Count -eq 0) { return @() }
+    if ($cache.Count -eq 0) {
+        # 缓存文件要 DSH 启动过一次才会生成；缺了不阻断，先补程序文件
+        Write-Host '[自动识别] 没找到 DSH 模型缓存（model-catalog.json），先只补程序文件；启动一次 DSH 后再运行一次即可补上缓存。'
     }
 
     $all = @(@($cb) + @($wb) + @($cache) | Select-Object -Unique)
     $json = [ordered]@{ targets = @($all) } | ConvertTo-Json -Depth 3
-    [System.IO.File]::WriteAllText($configPath, $json, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host ("[自动识别] 已找到 CodeBuddy 程序 " + ($cb.Count / 3) + " 份、WorkBuddy 程序 " + $wb.Count + " 份、DSH 缓存 " + $cache.Count + " 份，共 " + $all.Count + " 个文件。")
+    [System.IO.File]::WriteAllText($configPath, $json, $utf8)
+    $cbSets = [int][math]::Round($cb.Count / 3)
+    Write-Host ("[自动识别] 已找到 CodeBuddy 程序 " + $cbSets + " 份、WorkBuddy 程序 " + $wb.Count + " 份、DSH 缓存 " + $cache.Count + " 份，共 " + $all.Count + " 个文件。")
     return $all
 }
 
@@ -316,78 +329,114 @@ $mapping = [ordered]@{
     '"description": "Skips ALL permission checks including dangerous commands for all agents"' = '"description": "跳过所有权限检查，包括所有 Agent 的危险命令"'
 }
 
-$utf8 = New-Object System.Text.UTF8Encoding($false)
 $mode = if ($Restore) { 'RESTORE' } elseif ($Apply -and -not $DryRun) { 'APPLY' } else { 'DRY-RUN' }
-Write-Output "=== 中文权限弹窗补丁 [$mode] ==="
+Write-Output "=== 中文界面补丁 [$mode] ==="
+
+$failed = @()
 
 foreach ($path in $targets) {
     if ([string]::IsNullOrWhiteSpace($path)) { continue }
+    $name = Get-FriendlyName -Path $path
     if (-not (Test-Path -LiteralPath $path)) {
         Write-Output "跳过（文件不存在）：$path"
         continue
     }
 
-    if ($Restore) {
-        $bak = "$path.bak"
-        if (Test-Path -LiteralPath $bak) {
-            if ($DryRun) {
-                Write-Output "预览还原：$path <= $bak"
+    try {
+        if ($Restore) {
+            $bak = "$path.bak"
+            if (Test-Path -LiteralPath $bak) {
+                if ($DryRun) {
+                    Write-Output "预览还原：$path <= $bak"
+                } else {
+                    Copy-Item -LiteralPath $bak -Destination $path -Force
+                    Write-Output "已还原：$path"
+                }
             } else {
-                Copy-Item -LiteralPath $bak -Destination $path -Force
-                Write-Output "已还原：$path"
+                Write-Output "无备份，跳过：$path"
             }
-        } else {
-            Write-Output "无备份，跳过：$path"
+            continue
         }
-        continue
-    }
 
-    $content = [System.IO.File]::ReadAllText($path, $utf8)
-    $new = $content
-    $hits = @()
+        $content = [System.IO.File]::ReadAllText($path, $utf8)
+        $new = $content
+        $hits = @()
 
-    foreach ($key in $mapping.Keys) {
-        $n = [regex]::Matches($new, [regex]::Escape($key)).Count
-        if ($n -gt 0) {
+        foreach ($key in $mapping.Keys) {
+            if ($new.IndexOf($key, [System.StringComparison]::Ordinal) -lt 0) { continue }
+            $n = [regex]::Matches($new, [regex]::Escape($key)).Count
             $new = $new.Replace($key, $mapping[$key])
             $hits += "$key x$n"
         }
-    }
 
-    # 不同 bundle 里变量名不同（eA / t / ...），用通配处理剩余提示语
-    $generic = 'Approval required for \$\{(\w+)\.name\}'
-    $n = [regex]::Matches($new, $generic).Count
-    if ($n -gt 0) {
-        $new = [regex]::Replace($new, $generic, {
-            param($m)
-            '需要批准：${' + $m.Groups[1].Value + '.name}'
-        })
-        $hits += "Approval required for `${var.name} x$n"
-    }
+        # 不同 bundle 里变量名不同（eA / t / ...），用通配处理剩余提示语
+        $generic = 'Approval required for \$\{(\w+)\.name\}'
+        $n = [regex]::Matches($new, $generic).Count
+        if ($n -gt 0) {
+            $new = [regex]::Replace($new, $generic, {
+                param($m)
+                '需要批准：${' + $m.Groups[1].Value + '.name}'
+            })
+            $hits += "Approval required for `${var.name} x$n"
+        }
 
-    $name = Get-FriendlyName -Path $path
-    if ($hits.Count -eq 0) {
-        Write-Output "$name : 无需修改（已是中文或版本不匹配）"
-        continue
-    }
+        if ($hits.Count -eq 0) {
+            if (Test-HasChinese $content) {
+                Write-Output "$name : 无需修改（已是中文）"
+            } else {
+                Write-Output "$name : 未匹配到任何条目（CodeBuddy 可能改了英文原文，请反馈）"
+            }
+            continue
+        }
 
-    Write-Output "$name : $($hits -join ' | ')"
-    if ($Apply -and -not $DryRun) {
-        $bak = "$path.bak"
-        if (-not (Test-Path -LiteralPath $bak)) {
-            [System.IO.File]::WriteAllText($bak, $content, $utf8)
-            Write-Output "  已备份 -> $bak"
-        } else {
-            # 备份已存在，说明可能升级过：用新的英文原版覆盖旧备份，避免还原成旧版本
-            if ($content -notmatch '[\u4e00-\u9fff]') {
+        # 替换后仍残留的英文条目数：说明有新版本新增文案，或脚本识别不到
+        $residual = 0
+        foreach ($key in $mapping.Keys) {
+            if ($new.IndexOf($key, [System.StringComparison]::Ordinal) -ge 0) { $residual++ }
+        }
+
+        Write-Output "$name : $($hits -join ' | ')"
+        if ($residual -gt 0) {
+            Write-Output "  提示：还有 $residual 条英文条目没有对应译文（可能是新版本新增的界面文案）"
+        }
+
+        if ($Apply -and -not $DryRun) {
+            $bak = "$path.bak"
+            $hadChinese = Test-HasChinese $content
+            if (-not (Test-Path -LiteralPath $bak)) {
+                [System.IO.File]::WriteAllText($bak, $content, $utf8)
+                Write-Output "  已备份 -> $bak"
+            } elseif (-not $hadChinese) {
+                # 备份已存在但当前文件是纯英文，说明软件升级过：用新版英文原文刷新备份
                 [System.IO.File]::WriteAllText($bak, $content, $utf8)
                 Write-Output "  已更新备份（检测到新版本）-> $bak"
             } else {
-                Write-Output "  备份已存在且当前文件含中文，保留原备份"
+                Write-Output "  备份已存在且当前文件已含中文，保留原备份（需要彻底还原请重装软件）"
             }
+
+            [System.IO.File]::WriteAllText($path, $new, $utf8)
+
+            # JSON 文件写完校验一次，坏了就用备份回滚，避免把 DSH 弄成起不来
+            if ($path -match '\.json$') {
+                $ok = $true
+                try { [void]($new | ConvertFrom-Json) } catch { $ok = $false }
+                if (-not $ok) {
+                    if (Test-Path -LiteralPath $bak) {
+                        Copy-Item -LiteralPath $bak -Destination $path -Force
+                        Write-Output "  [回滚] 替换后 JSON 校验失败，已用备份还原"
+                    } else {
+                        Write-Output "  [警告] 替换后 JSON 校验失败，且没有备份，请手动还原"
+                    }
+                    $failed += $path
+                    continue
+                }
+            }
+
+            Write-Output "  已打补丁"
         }
-        [System.IO.File]::WriteAllText($path, $new, $utf8)
-        Write-Output "  已打补丁"
+    } catch {
+        Write-Output "[失败] $name : $($_.Exception.Message)"
+        $failed += $path
     }
 }
 
@@ -400,6 +449,12 @@ if ($missing.Count -gt 0) {
     } else {
         Write-Output "请双击「配置路径.cmd」重新指定，或确认对应软件/插件已安装。"
     }
+}
+
+if ($failed.Count -gt 0) {
+    Write-Output "有 $($failed.Count) 个文件处理失败（可能被占用）："
+    foreach ($f in $failed) { Write-Output "  $f" }
+    Write-Output "请完全退出 DSH 和 WorkBuddy（含托盘图标）后重试。"
 }
 
 Write-Output "=== 完成 ==="
